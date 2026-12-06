@@ -1,0 +1,62 @@
+// ====================== KONFIGURATION ======================
+const TIBBER_CONFIG = {
+  apiEndpoint: "https://api.tibber.com/v1-beta/gql",
+  accessToken: "***** Tibber API KEY ****",     // <-- hier Tibber API Key eintragen
+  priceThreshold: 0.5,                           // Schwelle in €/kWh (darüber = Relais EIN)
+  checkInterval: 5 * 60 * 1000,                  // Abfrage alle 5 Minuten
+  relayId: 1,                                     // 0 = Relais 1, 1 = Relais 2
+};
+
+// ====================== AB HIER NICHTS MEHR ÄNDERN ======================
+
+function getEnergyPriceQuery() {
+  return JSON.stringify({
+    query: "{ viewer { homes { currentSubscription { priceInfo { current { total } } } } } }"
+  });
+}
+
+function setSwitch(on) {
+  Shelly.call("Switch.Set", { id: TIBBER_CONFIG.relayId, on: on }, null, null);
+}
+
+function checkPriceAndSwitch() {
+  Shelly.call(
+    "http.request",
+    {
+      url: TIBBER_CONFIG.apiEndpoint,
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + TIBBER_CONFIG.accessToken,
+        "Content-Type": "application/json"
+      },
+      body: getEnergyPriceQuery()
+    },
+    function (response, error) {
+      if (error) {
+        print("Fehler bei Tibber-Abfrage:", error);
+        return;
+      }
+
+      let data;
+      try {
+        data = JSON.parse(response.body);
+      } catch (e) {
+        print("JSON-Fehler:", e);
+        return;
+      }
+
+      let price = data.data.viewer.homes[0].currentSubscription.priceInfo.current.total;
+      print("Aktueller Tibber-Preis:", price, "€/kWh");
+
+      // Relais 1 EIN, wenn Preis über dem Schwellwert
+      let shouldBeOn = price > TIBBER_CONFIG.priceThreshold;
+
+      setSwitch(shouldBeOn);
+      print(shouldBeOn ? "Relais 1 eingeschaltet (Preis zu hoch)" : "Relais 1 ausgeschaltet (Preis ok)");
+    }
+  );
+}
+
+// Sofort einmal prüfen + dann im Intervall
+checkPriceAndSwitch();
+Timer.set(TIBBER_CONFIG.checkInterval, true, checkPriceAndSwitch);
