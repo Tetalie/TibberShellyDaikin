@@ -6,11 +6,13 @@ Features
 
 Real-Time Monitoring: Check electricity prices in real-time using the Tibber API.
 Configurable Thresholds: Set price thresholds and monitoring intervals.
+
 Requirements
 
 A Daikin Heatpump or similar with smart grid input
 A Tibber account and API token.
 A Shelly device to run the script.
+
 Access to the device's settings for script configuration.
 Setup and Configuration
 
